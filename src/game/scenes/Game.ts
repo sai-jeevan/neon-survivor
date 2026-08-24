@@ -15,9 +15,17 @@ export class Game extends Scene
     spawnTimer?: Phaser.Time.TimerEvent;
     weaponTimer?: Phaser.Time.TimerEvent;
     survivalTimer?: Phaser.Time.TimerEvent;
-    hudText: Phaser.GameObjects.Text;
+
+    // HUD Text Elements (1280x720)
+    topLeftHud: Phaser.GameObjects.Text;
+    topRightHud: Phaser.GameObjects.Text;
+    topCenterHud: Phaser.GameObjects.Text;
     xpText: Phaser.GameObjects.Text;
-    hudHeaderBg: Phaser.GameObjects.Rectangle;
+
+    // HUD Panel Containers
+    topLeftPanel: Phaser.GameObjects.Rectangle;
+    topRightPanel: Phaser.GameObjects.Rectangle;
+    topCenterPanel: Phaser.GameObjects.Rectangle;
     xpBarGraphics: Phaser.GameObjects.Graphics;
 
     score: number = 0;
@@ -47,11 +55,27 @@ export class Game extends Scene
 
     create ()
     {
+        const width = 1280;
+        const height = 720;
+
         this.camera = this.cameras.main;
         this.camera.setBackgroundColor(0x060713);
 
-        this.background = this.add.image(512, 384, 'background');
-        this.background.setAlpha(0.25);
+        this.background = this.add.image(width / 2, height / 2, 'background');
+        this.background.setAlpha(0.2);
+
+        // Subtle Arena Synthwave Grid Lines
+        const gridGraphics = this.add.graphics();
+        gridGraphics.lineStyle(1, 0x00ffff, 0.08);
+        for (let x = 0; x <= width; x += 64) {
+            gridGraphics.moveTo(x, 0);
+            gridGraphics.lineTo(x, height);
+        }
+        for (let y = 0; y <= height; y += 64) {
+            gridGraphics.moveTo(0, y);
+            gridGraphics.lineTo(width, y);
+        }
+        gridGraphics.strokePath();
 
         this.score = 0;
         this.level = 1;
@@ -118,8 +142,8 @@ export class Game extends Scene
             graphics.destroy();
         }
 
-        // Spawn player at center of game (512, 384)
-        this.player = new Player(this, 512, 384);
+        // Spawn player at center of 1280x720 game canvas (640, 360)
+        this.player = new Player(this, 640, 360);
 
         // Physics Groups
         this.enemies = this.physics.add.group({ runChildUpdate: true });
@@ -174,29 +198,53 @@ export class Game extends Scene
             this
         );
 
-        // Top Glassmorphic HUD Bar Container
-        this.hudHeaderBg = this.add.rectangle(512, 28, 980, 48, 0x0c0d24, 0.88);
-        this.hudHeaderBg.setStrokeStyle(2, 0x00f0ff, 0.8);
-        this.hudHeaderBg.setDepth(10);
+        // 1280x720 Top-Left HUD Panel (Health & Level)
+        this.topLeftPanel = this.add.rectangle(135, 42, 230, 50, 0x0c0d24, 0.88).setDepth(10);
+        this.topLeftPanel.setStrokeStyle(2, 0x00f0ff, 0.8);
 
-        // Top HUD Text
-        this.hudText = this.add.text(512, 28, '', {
+        this.topLeftHud = this.add.text(135, 42, '', {
             fontFamily: 'Arial Black',
-            fontSize: '19px',
+            fontSize: '18px',
             color: '#00f0ff',
             stroke: '#000000',
             strokeThickness: 5,
             align: 'center'
         }).setOrigin(0.5).setDepth(11);
 
-        // Bottom XP Progress Bar Graphics & Text Overlay
-        this.xpBarGraphics = this.add.graphics().setDepth(10);
-        this.xpText = this.add.text(512, 735, '', {
+        // 1280x720 Top-Right HUD Panel (Score & Best Score)
+        this.topRightPanel = this.add.rectangle(1145, 42, 230, 50, 0x0c0d24, 0.88).setDepth(10);
+        this.topRightPanel.setStrokeStyle(2, 0xffe600, 0.8);
+
+        this.topRightHud = this.add.text(1145, 42, '', {
             fontFamily: 'Arial Black',
-            fontSize: '12px',
+            fontSize: '15px',
+            color: '#ffe600',
+            stroke: '#000000',
+            strokeThickness: 4,
+            align: 'center'
+        }).setOrigin(0.5).setDepth(11);
+
+        // 1280x720 Top-Center Unobtrusive Timer Panel
+        this.topCenterPanel = this.add.rectangle(640, 32, 130, 32, 0x0c0d24, 0.85).setDepth(10);
+        this.topCenterPanel.setStrokeStyle(1, 0x00ffff, 0.6);
+
+        this.topCenterHud = this.add.text(640, 32, '⏱️ 00:00', {
+            fontFamily: 'Arial Black',
+            fontSize: '15px',
+            color: '#00ffff',
+            stroke: '#000000',
+            strokeThickness: 4,
+            align: 'center'
+        }).setOrigin(0.5).setDepth(11);
+
+        // Bottom XP Progress Bar Graphics & Text Overlay (1280x720)
+        this.xpBarGraphics = this.add.graphics().setDepth(10);
+        this.xpText = this.add.text(640, 685, '', {
+            fontFamily: 'Arial Black',
+            fontSize: '13px',
             color: '#ffffff',
             stroke: '#000000',
-            strokeThickness: 3,
+            strokeThickness: 4,
             align: 'center'
         }).setOrigin(0.5).setDepth(11);
 
@@ -240,22 +288,23 @@ export class Game extends Scene
         let spawnY = 0;
         const side = Math.floor(Math.random() * 4);
 
+        // Spawning along 1280x720 outer boundaries
         switch (side) {
             case 0: // Top edge
-                spawnX = Math.random() * 1024;
+                spawnX = Math.random() * 1280;
                 spawnY = 10;
                 break;
             case 1: // Bottom edge
-                spawnX = Math.random() * 1024;
-                spawnY = 758;
+                spawnX = Math.random() * 1280;
+                spawnY = 710;
                 break;
             case 2: // Left edge
                 spawnX = 10;
-                spawnY = Math.random() * 768;
+                spawnY = Math.random() * 720;
                 break;
             case 3: // Right edge
-                spawnX = 1014;
-                spawnY = Math.random() * 768;
+                spawnX = 1270;
+                spawnY = Math.random() * 720;
                 break;
         }
 
@@ -431,12 +480,12 @@ export class Game extends Scene
 
         const overlayElements: Phaser.GameObjects.GameObject[] = [];
 
-        // Dark semi-transparent background modal backdrop with neon glow
-        const backdrop = this.add.rectangle(512, 384, 1024, 768, 0x000000, 0.82);
+        // Dark semi-transparent background modal backdrop (1280x720 centered)
+        const backdrop = this.add.rectangle(640, 360, 1280, 720, 0x000000, 0.82);
         overlayElements.push(backdrop);
 
-        // Header Title
-        const title = this.add.text(512, 135, 'LEVEL UP!', {
+        // Header Title: LEVEL UP!
+        const title = this.add.text(640, 130, 'LEVEL UP!', {
             fontFamily: 'Arial Black',
             fontSize: '56px',
             color: '#00f0ff',
@@ -445,7 +494,7 @@ export class Game extends Scene
         }).setOrigin(0.5);
         overlayElements.push(title);
 
-        const subtitle = this.add.text(512, 192, `SELECT AN UPGRADE (LEVEL ${this.level})`, {
+        const subtitle = this.add.text(640, 185, 'CHOOSE YOUR UPGRADE', {
             fontFamily: 'Arial Black',
             fontSize: '20px',
             color: '#ff007f',
@@ -487,24 +536,24 @@ export class Game extends Scene
             }
         ];
 
-        const cardXPositions = [240, 512, 784];
-        const cardY = 430;
-        const cardWidth = 230;
-        const cardHeight = 280;
+        const cardXPositions = [340, 640, 940];
+        const cardY = 410;
+        const cardWidth = 250;
+        const cardHeight = 300;
 
         cardsData.forEach((data, index) => {
             const x = cardXPositions[index];
 
-            // Card background rectangle
+            // Card background rounded rectangle
             const cardBg = this.add.rectangle(x, cardY, cardWidth, cardHeight, 0x12132e, 0.95);
             cardBg.setStrokeStyle(3, data.accentColor);
             cardBg.setInteractive({ useHandCursor: true });
             overlayElements.push(cardBg);
 
             // Card Title
-            const cardTitle = this.add.text(x, cardY - 95, data.title, {
+            const cardTitle = this.add.text(x, cardY - 105, data.title, {
                 fontFamily: 'Arial Black',
-                fontSize: '21px',
+                fontSize: '22px',
                 color: '#ffffff',
                 stroke: '#000000',
                 strokeThickness: 5,
@@ -513,7 +562,7 @@ export class Game extends Scene
             overlayElements.push(cardTitle);
 
             // Card Description
-            const cardDesc = this.add.text(x, cardY - 20, data.desc, {
+            const cardDesc = this.add.text(x, cardY - 25, data.desc, {
                 fontFamily: 'Arial Black',
                 fontSize: '15px',
                 color: '#cccccc',
@@ -535,11 +584,11 @@ export class Game extends Scene
             overlayElements.push(cardStat);
 
             // Select Button Graphic
-            const btnBg = this.add.rectangle(x, cardY + 105, 170, 36, data.accentColor);
+            const btnBg = this.add.rectangle(x, cardY + 112, 180, 38, data.accentColor);
             btnBg.setStrokeStyle(2, 0xffffff);
             overlayElements.push(btnBg);
 
-            const btnText = this.add.text(x, cardY + 105, 'SELECT', {
+            const btnText = this.add.text(x, cardY + 112, 'SELECT', {
                 fontFamily: 'Arial Black',
                 fontSize: '16px',
                 color: '#060713'
@@ -551,12 +600,26 @@ export class Game extends Scene
                 cardBg.setStrokeStyle(4, 0xffe600);
                 cardBg.setFillStyle(0x1a1c42, 0.98);
                 btnBg.setFillStyle(0xffe600);
+                this.tweens.add({
+                    targets: [cardBg, cardTitle, cardDesc, cardStat, btnBg, btnText],
+                    scaleX: 1.05,
+                    scaleY: 1.05,
+                    duration: 150,
+                    ease: 'Power1'
+                });
             });
 
             cardBg.on('pointerout', () => {
                 cardBg.setStrokeStyle(3, data.accentColor);
                 cardBg.setFillStyle(0x12132e, 0.95);
                 btnBg.setFillStyle(data.accentColor);
+                this.tweens.add({
+                    targets: [cardBg, cardTitle, cardDesc, cardStat, btnBg, btnText],
+                    scaleX: 1.0,
+                    scaleY: 1.0,
+                    duration: 150,
+                    ease: 'Power1'
+                });
             });
 
             cardBg.on('pointerdown', () => {
@@ -604,26 +667,36 @@ export class Game extends Scene
     }
 
     private updateHUD(): void {
-        if (this.player && this.hudText) {
+        if (this.player && this.topLeftHud && this.topRightHud && this.topCenterHud) {
             const currentHP = this.player.getHealth();
-            const hearts = '❤️ '.repeat(currentHP).trim();
+            const hearts = '♥ '.repeat(currentHP).trim();
 
             const mins = Math.floor(this.survivalTimeSeconds / 60).toString().padStart(2, '0');
             const secs = (this.survivalTimeSeconds % 60).toString().padStart(2, '0');
             const formattedTime = `${mins}:${secs}`;
             const formattedScore = this.score.toLocaleString();
 
-            this.hudText.setText(`HP: ${hearts || '0'}   │   ⏱️ ${formattedTime}   │   ⚡ LVL: ${this.level}   │   🏆 SCORE: ${formattedScore}`);
+            const highScore = parseInt(localStorage.getItem('neon_survivor_highscore') || '0', 10);
+            const formattedBest = Math.max(this.score, highScore).toLocaleString();
+
+            // Top-Left Panel: Health & Level
+            this.topLeftHud.setText(`${hearts || '♥ 0'}\nLEVEL ${this.level}`);
+
+            // Top-Right Panel: Score & Best Score
+            this.topRightHud.setText(`SCORE  ${formattedScore}\nBEST  ${formattedBest}`);
+
+            // Top-Center Unobtrusive Timer
+            this.topCenterHud.setText(`⏱️ ${formattedTime}`);
         }
 
-        // Draw Bottom Energy XP Bar
+        // Draw Bottom Energy XP Bar (1280x720 layout: 800px width centered at x = 640)
         if (this.xpBarGraphics) {
             this.xpBarGraphics.clear();
 
-            const barX = 100;
-            const barY = 734;
-            const barWidth = 824;
-            const barHeight = 18;
+            const barX = 240;
+            const barY = 685;
+            const barWidth = 800;
+            const barHeight = 20;
 
             // Glassmorphic background container bar
             this.xpBarGraphics.fillStyle(0x0c0d24, 0.88);
@@ -642,7 +715,7 @@ export class Game extends Scene
         }
 
         if (this.xpText) {
-            this.xpText.setText(`XP: ${this.xp} / ${this.nextLevelXP}`);
+            this.xpText.setText(`XP  ${this.xp} / ${this.nextLevelXP}`);
         }
     }
 

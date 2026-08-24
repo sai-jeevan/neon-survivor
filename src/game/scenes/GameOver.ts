@@ -36,8 +36,8 @@ export class GameOver extends Scene
 
     create ()
     {
-        const width = 1024;
-        const height = 768;
+        const width = 1280;
+        const height = 720;
 
         this.camera = this.cameras.main;
         this.camera.setBackgroundColor(0x0c0615);
@@ -45,7 +45,7 @@ export class GameOver extends Scene
         this.background = this.add.image(width / 2, height / 2, 'background');
         this.background.setAlpha(0.18);
 
-        // Synthwave perspective grid floor effect
+        // Synthwave perspective grid floor
         const gridGraphics = this.add.graphics();
         gridGraphics.lineStyle(1, 0xff0055, 0.12);
 
@@ -76,28 +76,19 @@ export class GameOver extends Scene
             });
         }
 
-        // Header Title
-        this.gameover_text = this.add.text(width / 2, 150, 'GAME OVER', {
+        // Header Title: GAME OVER
+        this.gameover_text = this.add.text(width / 2, 140, 'GAME OVER', {
             fontFamily: 'Arial Black',
-            fontSize: '62px',
+            fontSize: '64px',
             color: '#ff0055',
             stroke: '#000000',
             strokeThickness: 10,
             align: 'center'
         }).setOrigin(0.5);
 
-        const subhead = this.add.text(width / 2, 208, 'SYSTEM OVERRIDE DETECTED', {
-            fontFamily: 'Arial Black',
-            fontSize: '16px',
-            color: '#ff007f',
-            stroke: '#000000',
-            strokeThickness: 4,
-            align: 'center'
-        }).setOrigin(0.5);
-
-        // Optional Animated New High Score Badge
+        // Optional New High Score Badge
         if (this.isNewHigh) {
-            const badge = this.add.text(width / 2, 248, '★ NEW HIGH SCORE! ★', {
+            const badge = this.add.text(width / 2, 210, '★ NEW HIGH SCORE! ★', {
                 fontFamily: 'Arial Black',
                 fontSize: '22px',
                 color: '#ffe600',
@@ -116,10 +107,10 @@ export class GameOver extends Scene
             });
         }
 
-        // Run Statistics Summary Card
+        // Run Statistics Summary Card (1280x720 centered)
         const cardX = width / 2;
-        const cardY = 370;
-        const cardWidth = 460;
+        const cardY = 345;
+        const cardWidth = 500;
         const cardHeight = 190;
 
         const cardBg = this.add.rectangle(cardX, cardY, cardWidth, cardHeight, 0x140a24, 0.92);
@@ -131,61 +122,86 @@ export class GameOver extends Scene
         const formattedHigh = this.highScore.toLocaleString();
 
         const statsText = [
-            `🏆 FINAL SCORE: ${formattedScore}`,
-            `👑 BEST HIGH SCORE: ${formattedHigh}`,
-            `⏱️ SURVIVAL TIME: ${mins}:${secs}`,
-            `⚡ LEVEL REACHED: LVL ${this.playerLevel}`
+            `SCORE: ${formattedScore}`,
+            `SURVIVAL TIME: ${mins}:${secs}`,
+            `BEST SCORE: ${formattedHigh}`
         ].join('\n\n');
 
         this.add.text(cardX, cardY, statsText, {
             fontFamily: 'Arial Black',
-            fontSize: '17px',
+            fontSize: '18px',
             color: '#ffffff',
             stroke: '#000000',
             strokeThickness: 4,
             align: 'center'
         }).setOrigin(0.5);
 
-        // Prominent Portfolio TRY AGAIN Button
-        const btnX = width / 2;
-        const btnY = 540;
-        const btnWidth = 300;
-        const btnHeight = 68;
+        // Two Interactive Buttons: [ PLAY AGAIN ] and [ MAIN MENU ]
+        const btnY = 515;
 
-        const btnBg = this.add.rectangle(btnX, btnY, btnWidth, btnHeight, 0x140a24, 0.95);
-        btnBg.setStrokeStyle(3, 0xff0055);
-        btnBg.setInteractive({ useHandCursor: true });
+        // Button 1: PLAY AGAIN (restarts game)
+        const btn1X = width / 2 - 160;
+        const btn1Bg = this.add.rectangle(btn1X, btnY, 260, 60, 0x140a24, 0.95);
+        btn1Bg.setStrokeStyle(3, 0x00f0ff);
+        btn1Bg.setInteractive({ useHandCursor: true });
 
-        const btnText = this.add.text(btnX, btnY, 'TRY AGAIN', {
+        const btn1Text = this.add.text(btn1X, btnY, 'PLAY AGAIN', {
             fontFamily: 'Arial Black',
-            fontSize: '28px',
-            color: '#ff0055',
+            fontSize: '22px',
+            color: '#00f0ff',
             stroke: '#000000',
-            strokeThickness: 5,
+            strokeThickness: 4,
             align: 'center'
         }).setOrigin(0.5);
 
-        // Hover & Click Effects
-        btnBg.on('pointerover', () => {
-            btnBg.setStrokeStyle(4, 0xffe600);
-            btnBg.setFillStyle(0xff0055, 1);
-            btnText.setColor('#ffffff');
-            btnText.setStroke('#000000', 4);
+        btn1Bg.on('pointerover', () => {
+            btn1Bg.setStrokeStyle(4, 0xffe600);
+            btn1Bg.setFillStyle(0x00f0ff, 1);
+            btn1Text.setColor('#060713');
+            btn1Text.setStroke('#ffffff', 0);
         });
 
-        btnBg.on('pointerout', () => {
-            btnBg.setStrokeStyle(3, 0xff0055);
-            btnBg.setFillStyle(0x140a24, 0.95);
-            btnText.setColor('#ff0055');
-            btnText.setStroke('#000000', 5);
+        btn1Bg.on('pointerout', () => {
+            btn1Bg.setStrokeStyle(3, 0x00f0ff);
+            btn1Bg.setFillStyle(0x140a24, 0.95);
+            btn1Text.setColor('#00f0ff');
+            btn1Text.setStroke('#000000', 4);
         });
 
-        btnBg.on('pointerdown', () => {
-            this.scene.start('MainMenu');
+        btn1Bg.on('pointerdown', () => {
+            this.scene.start('Game');
         });
 
-        // Global fallback click to restart
-        this.input.once('pointerdown', () => {
+        // Button 2: MAIN MENU (returns to Main Menu)
+        const btn2X = width / 2 + 160;
+        const btn2Bg = this.add.rectangle(btn2X, btnY, 260, 60, 0x140a24, 0.95);
+        btn2Bg.setStrokeStyle(3, 0xff0055);
+        btn2Bg.setInteractive({ useHandCursor: true });
+
+        const btn2Text = this.add.text(btn2X, btnY, 'MAIN MENU', {
+            fontFamily: 'Arial Black',
+            fontSize: '22px',
+            color: '#ff0055',
+            stroke: '#000000',
+            strokeThickness: 4,
+            align: 'center'
+        }).setOrigin(0.5);
+
+        btn2Bg.on('pointerover', () => {
+            btn2Bg.setStrokeStyle(4, 0xffe600);
+            btn2Bg.setFillStyle(0xff0055, 1);
+            btn2Text.setColor('#ffffff');
+            btn2Text.setStroke('#000000', 4);
+        });
+
+        btn2Bg.on('pointerout', () => {
+            btn2Bg.setStrokeStyle(3, 0xff0055);
+            btn2Bg.setFillStyle(0x140a24, 0.95);
+            btn2Text.setColor('#ff0055');
+            btn2Text.setStroke('#000000', 4);
+        });
+
+        btn2Bg.on('pointerdown', () => {
             this.scene.start('MainMenu');
         });
     }

@@ -16,24 +16,22 @@ export class MainMenu extends Scene
 
     create ()
     {
-        const width = 1024;
-        const height = 768;
+        const width = 1280;
+        const height = 720;
 
         this.cameras.main.setBackgroundColor(0x060713);
 
         this.background = this.add.image(width / 2, height / 2, 'background');
         this.background.setAlpha(0.2);
 
-        // Synthwave Neon Grid Floor Effect
+        // Synthwave Perspective Grid Floor Effect
         const gridGraphics = this.add.graphics();
         gridGraphics.lineStyle(1, 0x00ffff, 0.15);
 
-        // Vertical perspective grid lines
         for (let x = 0; x <= width; x += 40) {
             gridGraphics.moveTo(x, height * 0.45);
             gridGraphics.lineTo(width / 2 + (x - width / 2) * 1.8, height);
         }
-        // Horizontal grid lines
         for (let y = height * 0.45; y <= height; y += 24) {
             gridGraphics.moveTo(0, y);
             gridGraphics.lineTo(width, y);
@@ -41,7 +39,7 @@ export class MainMenu extends Scene
         gridGraphics.strokePath();
 
         // Ambient floating neon particles
-        for (let i = 0; i < 30; i++) {
+        for (let i = 0; i < 35; i++) {
             const px = Math.random() * width;
             const py = Math.random() * height;
             const size = Math.random() * 3 + 1;
@@ -58,38 +56,48 @@ export class MainMenu extends Scene
             });
         }
 
-        // Header Glass Card Container
-        const headerCard = this.add.rectangle(width / 2, 185, 780, 150, 0x0d0e26, 0.85);
-        headerCard.setStrokeStyle(2, 0x00ffff, 0.8);
+        // Title Glass Container
+        const headerCard = this.add.rectangle(width / 2, 175, 840, 160, 0x0d0e26, 0.88);
+        headerCard.setStrokeStyle(2, 0x00f0ff, 0.8);
 
-        // Main Title Header
-        this.title = this.add.text(width / 2, 150, 'NEON SURVIVOR', {
+        // Large Main Title Header: NEON SURVIVOR
+        this.title = this.add.text(width / 2, 140, 'NEON SURVIVOR', {
             fontFamily: 'Arial Black',
-            fontSize: '58px',
+            fontSize: '64px',
             color: '#00f0ff',
             stroke: '#000000',
             strokeThickness: 10,
             align: 'center'
         }).setOrigin(0.5);
 
-        // Subtitle
-        this.subtitle = this.add.text(width / 2, 212, '⚡ CYBERPUNK SURVIVAL ARENA ⚡', {
+        // Subtitle: SURVIVE THE SWARM
+        this.subtitle = this.add.text(width / 2, 205, 'SURVIVE THE SWARM', {
             fontFamily: 'Arial Black',
-            fontSize: '16px',
+            fontSize: '20px',
             color: '#ff007f',
             stroke: '#000000',
-            strokeThickness: 4,
+            strokeThickness: 5,
             align: 'center'
         }).setOrigin(0.5);
 
-        // Persistent High Score Display Badge
+        // Title float animation
+        this.tweens.add({
+            targets: [this.title, this.subtitle],
+            y: '-=4',
+            duration: 1800,
+            repeat: -1,
+            yoyo: true,
+            ease: 'Sine.easeInOut'
+        });
+
+        // High Score Display Badge
         const highScore = parseInt(localStorage.getItem('neon_survivor_highscore') || '0', 10);
         const formattedHigh = highScore.toLocaleString();
 
         const badgeX = width / 2;
-        const badgeY = 280;
+        const badgeY = 275;
 
-        const badgeBg = this.add.rectangle(badgeX, badgeY, 320, 36, 0x18193d, 0.9);
+        const badgeBg = this.add.rectangle(badgeX, badgeY, 340, 38, 0x18193d, 0.9);
         badgeBg.setStrokeStyle(2, 0xffe600, 0.9);
 
         this.highScoreText = this.add.text(badgeX, badgeY, `🏆 BEST SCORE: ${formattedHigh}`, {
@@ -101,52 +109,41 @@ export class MainMenu extends Scene
             align: 'center'
         }).setOrigin(0.5);
 
-        // Main Logo Image
-        this.logo = this.add.image(width / 2, 380, 'logo');
+        // Logo Image
+        this.logo = this.add.image(width / 2, 375, 'logo');
         this.logo.setScale(0.85);
 
-        // Controls Instruction Card
-        const ctrlBg = this.add.rectangle(width / 2, 470, 380, 36, 0x12132e, 0.9);
-        ctrlBg.setStrokeStyle(1, 0x00ff88, 0.7);
-
-        this.controlsText = this.add.text(width / 2, 470, '🎮  [ WASD / ARROWS ] TO MANEUVER', {
-            fontFamily: 'Arial Black',
-            fontSize: '14px',
-            color: '#00ff88',
-            align: 'center'
-        }).setOrigin(0.5);
-
-        // Prominent Portfolio START GAME Button
+        // Large Glowing ▶ PLAY Button
         const btnX = width / 2;
-        const btnY = 555;
-        const btnWidth = 300;
+        const btnY = 500;
+        const btnWidth = 280;
         const btnHeight = 68;
 
         const btnBg = this.add.rectangle(btnX, btnY, btnWidth, btnHeight, 0x12132e, 0.95);
         btnBg.setStrokeStyle(3, 0x00f0ff);
         btnBg.setInteractive({ useHandCursor: true });
 
-        const btnText = this.add.text(btnX, btnY, 'START GAME', {
+        const btnText = this.add.text(btnX, btnY, '▶  PLAY', {
             fontFamily: 'Arial Black',
-            fontSize: '28px',
+            fontSize: '30px',
             color: '#00f0ff',
             stroke: '#000000',
-            strokeThickness: 5,
+            strokeThickness: 6,
             align: 'center'
         }).setOrigin(0.5);
 
-        // Idle border pulsation tween
+        // Idle button pulse tween
         this.tweens.add({
             targets: [btnBg, btnText],
-            scaleX: 1.03,
-            scaleY: 1.03,
-            duration: 900,
+            scaleX: 1.04,
+            scaleY: 1.04,
+            duration: 850,
             repeat: -1,
             yoyo: true,
             ease: 'Sine.easeInOut'
         });
 
-        // Interactive Hover & Click Effects
+        // Hover & Click Interaction Effects
         btnBg.on('pointerover', () => {
             btnBg.setStrokeStyle(4, 0xffe600);
             btnBg.setFillStyle(0x00f0ff, 1);
@@ -158,12 +155,23 @@ export class MainMenu extends Scene
             btnBg.setStrokeStyle(3, 0x00f0ff);
             btnBg.setFillStyle(0x12132e, 0.95);
             btnText.setColor('#00f0ff');
-            btnText.setStroke('#000000', 5);
+            btnText.setStroke('#000000', 6);
         });
 
         btnBg.on('pointerdown', () => {
             this.scene.start('Game');
         });
+
+        // Controls Text: WASD / ARROW KEYS — MOVE
+        const ctrlBg = this.add.rectangle(width / 2, 600, 420, 36, 0x12132e, 0.9);
+        ctrlBg.setStrokeStyle(1, 0x00ff88, 0.7);
+
+        this.controlsText = this.add.text(width / 2, 600, '🎮  WASD / ARROW KEYS — MOVE', {
+            fontFamily: 'Arial Black',
+            fontSize: '15px',
+            color: '#00ff88',
+            align: 'center'
+        }).setOrigin(0.5);
 
         // Global click fallback
         this.input.once('pointerdown', () => {
