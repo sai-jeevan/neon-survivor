@@ -1,0 +1,642 @@
+import { Scene, Math as PhaserMath } from 'phaser';
+import { Player } from '../objects/Player';
+import { Enemy } from '../objects/Enemy';
+import { Projectile } from '../objects/Projectile';
+import { ExperienceGem } from '../objects/ExperienceGem';
+
+export class Game extends Scene
+{
+    camera: Phaser.Cameras.Scene2D.Camera;
+    background: Phaser.GameObjects.Image;
+    player: Player;
+    enemies: Phaser.Physics.Arcade.Group;
+    projectiles: Phaser.Physics.Arcade.Group;
+    gems: Phaser.Physics.Arcade.Group;
+    spawnTimer?: Phaser.Time.TimerEvent;
+    weaponTimer?: Phaser.Time.TimerEvent;
+    survivalTimer?: Phaser.Time.TimerEvent;
+    hudText: Phaser.GameObjects.Text;
+    xpBarGraphics: Phaser.GameObjects.Graphics;
+
+    score: number = 0;
+    level: number = 1;
+    xp: number = 0;
+    nextLevelXP: number = 100;
+    isLevelingUp: boolean = false;
+
+    // Upgradable Stats
+    currentFireInterval: number = 700; // ms (min 200ms)
+    projectileDamage: number = 1;      // (+25% per power upgrade)
+
+    // Difficulty Scaling Stats
+    survivalTimeSeconds: number = 0;
+    currentSpawnInterval: number = 1200; // ms (min 250ms)
+    baseEnemySpeed: number = 90;          // px/s (+5 every 30s)
+
+    // Shooting Range Constraint Window (80px - 500px)
+    private readonly MIN_SHOOTING_RANGE: number = 80;  // px (danger zone boundary)
+    private readonly MAX_SHOOTING_RANGE: number = 500; // px
+    private readonly MAX_ENEMIES: number = 50;
+
+    constructor ()
+    {
+        super('Game');
+    }
+
+    create ()
+    {
+        this.camera = this.cameras.main;
+        this.camera.setBackgroundColor(0x070714);
+
+        this.background = this.add.image(512, 384, 'background');
+        this.background.setAlpha(0.25);
+
+        this.score = 0;
+        this.level = 1;
+        this.xp = 0;
+        this.nextLevelXP = 100;
+        this.isLevelingUp = false;
+        this.currentFireInterval = 700;
+        this.projectileDamage = 1;
+
+        // Reset Difficulty Stats
+        this.survivalTimeSeconds = 0;
+        this.currentSpawnInterval = 1200;
+        this.baseEnemySpeed = 90;
+
+        // Dynamic player texture
+        if (!this.textures.exists('player_neon')) {
+            const graphics = this.make.graphics({ x: 0, y: 0, add: false });
+            graphics.fillStyle(0x00f0ff, 0.35);
+            graphics.fillCircle(16, 16, 16);
+            graphics.fillStyle(0x00ffff, 1);
+            graphics.fillCircle(16, 16, 11);
+            graphics.fillStyle(0xffffff, 1);
+            graphics.fillCircle(16, 16, 5);
+            graphics.generateTexture('player_neon', 32, 32);
+            graphics.destroy();
+        }
+
+        // Dynamic standard enemy texture
+        if (!this.textures.exists('enemy_neon')) {
+            const graphics = this.make.graphics({ x: 0, y: 0, add: false });
+            graphics.fillStyle(0xff0055, 0.35);
+            graphics.fillCircle(16, 16, 16);
+            graphics.fillStyle(0xff3300, 1);
+            graphics.fillCircle(16, 16, 11);
+            graphics.fillStyle(0xffcc00, 1);
+            graphics.fillCircle(16, 16, 5);
+            graphics.generateTexture('enemy_neon', 32, 32);
+            graphics.destroy();
+        }
+
+        // Dynamic projectile texture
+        if (!this.textures.exists('projectile_neon')) {
+            const graphics = this.make.graphics({ x: 0, y: 0, add: false });
+            graphics.fillStyle(0x00ffff, 0.5);
+            graphics.fillCircle(8, 8, 8);
+            graphics.fillStyle(0xffff00, 1);
+            graphics.fillCircle(8, 8, 5);
+            graphics.fillStyle(0xffffff, 1);
+            graphics.fillCircle(8, 8, 2);
+            graphics.generateTexture('projectile_neon', 16, 16);
+            graphics.destroy();
+        }
+
+        // Dynamic glowing green/cyan experience gem texture
+        if (!this.textures.exists('gem_neon')) {
+            const graphics = this.make.graphics({ x: 0, y: 0, add: false });
+            graphics.fillStyle(0x00ff88, 0.4);
+            graphics.fillCircle(8, 8, 8);
+            graphics.fillStyle(0x00ffff, 1);
+            graphics.fillCircle(8, 8, 5);
+            graphics.fillStyle(0xffffff, 1);
+            graphics.fillCircle(8, 8, 2);
+            graphics.generateTexture('gem_neon', 16, 16);
+            graphics.destroy();
+        }
+
+        // Spawn player at center of game (512, 384)
+        this.player = new Player(this, 512, 384);
+
+        // Physics Groups
+        this.enemies = this.physics.add.group({ runChildUpdate: true });
+        this.projectiles = this.physics.add.group({ runChildUpdate: true });
+        this.gems = this.physics.add.group();
+
+        // Timers
+        this.spawnTimer = this.time.addEvent({
+            delay: this.currentSpawnInterval,
+            callback: this.spawnEnemy,
+            callbackScope: this,
+            loop: true
+        });
+
+        this.weaponTimer = this.time.addEvent({
+            delay: this.currentFireInterval,
+            callback: this.autoFire,
+            callbackScope: this,
+            loop: true
+        });
+
+        // 1-second survival timer
+        this.survivalTimer = this.time.addEvent({
+            delay: 1000,
+            callback: this.updateSurvivalTime,
+            callbackScope: this,
+            loop: true
+        });
+
+        // Collisions
+        this.physics.add.overlap(
+            this.player,
+            this.enemies,
+            this.handlePlayerEnemyCollision as Phaser.Types.Physics.Arcade.GameObjectWithBodyCallback,
+            undefined,
+            this
+        );
+
+        this.physics.add.overlap(
+            this.projectiles,
+            this.enemies,
+            this.handleProjectileEnemyCollision as Phaser.Types.Physics.Arcade.GameObjectWithBodyCallback,
+            undefined,
+            this
+        );
+
+        this.physics.add.overlap(
+            this.player,
+            this.gems,
+            this.handlePlayerGemCollision as Phaser.Types.Physics.Arcade.GameObjectWithBodyCallback,
+            undefined,
+            this
+        );
+
+        // Top HUD Text
+        this.hudText = this.add.text(24, 24, '', {
+            fontFamily: 'Arial Black',
+            fontSize: '22px',
+            color: '#00ffff',
+            stroke: '#000000',
+            strokeThickness: 6
+        });
+
+        // Bottom XP Progress Bar Graphics
+        this.xpBarGraphics = this.add.graphics();
+
+        this.updateHUD();
+    }
+
+    private updateSurvivalTime(): void {
+        if (this.isLevelingUp || !this.player || !this.player.isAlive()) return;
+
+        this.survivalTimeSeconds += 1;
+
+        // Every 30 seconds: increase difficulty
+        if (this.survivalTimeSeconds % 30 === 0) {
+            // Gradually reduce spawn interval (min 250ms)
+            const newInterval = Math.max(250, Math.floor(this.currentSpawnInterval * 0.90));
+            if (newInterval !== this.currentSpawnInterval) {
+                this.currentSpawnInterval = newInterval;
+                if (this.spawnTimer) {
+                    this.spawnTimer.destroy();
+                }
+                this.spawnTimer = this.time.addEvent({
+                    delay: this.currentSpawnInterval,
+                    callback: this.spawnEnemy,
+                    callbackScope: this,
+                    loop: true
+                });
+            }
+
+            // Gradually increase normal enemy speed (+5 px/s)
+            this.baseEnemySpeed = Math.min(180, Math.floor(this.baseEnemySpeed + 5));
+        }
+
+        this.updateHUD();
+    }
+
+    private spawnEnemy(): void {
+        if (!this.player || !this.player.isAlive()) return;
+        if (this.enemies.countActive(true) >= this.MAX_ENEMIES) return;
+
+        let spawnX = 0;
+        let spawnY = 0;
+        const side = Math.floor(Math.random() * 4);
+
+        switch (side) {
+            case 0: // Top edge
+                spawnX = Math.random() * 1024;
+                spawnY = 10;
+                break;
+            case 1: // Bottom edge
+                spawnX = Math.random() * 1024;
+                spawnY = 758;
+                break;
+            case 2: // Left edge
+                spawnX = 10;
+                spawnY = Math.random() * 768;
+                break;
+            case 3: // Right edge
+                spawnX = 1014;
+                spawnY = Math.random() * 768;
+                break;
+        }
+
+        // Standard Normal Enemy spawn
+        const enemy = new Enemy(this, spawnX, spawnY, this.player, this.baseEnemySpeed, 1, 'enemy_neon');
+        this.enemies.add(enemy);
+    }
+
+    private autoFire(): void {
+        if (!this.player || !this.player.isAlive()) return;
+
+        const activeEnemies = this.enemies.getChildren().filter(e => e.active) as Enemy[];
+        if (activeEnemies.length === 0) return;
+
+        let nearestEnemy: Enemy | null = null;
+        let minDistance = Infinity;
+
+        for (const enemy of activeEnemies) {
+            const dist = PhaserMath.Distance.Between(
+                this.player.x,
+                this.player.y,
+                enemy.x,
+                enemy.y
+            );
+            // Only target enemies that are within [80px, 500px] distance window
+            if (dist >= this.MIN_SHOOTING_RANGE && dist <= this.MAX_SHOOTING_RANGE) {
+                if (dist < minDistance) {
+                    minDistance = dist;
+                    nearestEnemy = enemy;
+                }
+            }
+        }
+
+        if (nearestEnemy) {
+            const projectile = new Projectile(
+                this,
+                this.player.x,
+                this.player.y,
+                nearestEnemy.x,
+                nearestEnemy.y,
+                500,
+                this.projectileDamage
+            );
+            this.projectiles.add(projectile);
+        }
+    }
+
+    private createSparkBurst(x: number, y: number): void {
+        // Subtle particle spark explosion on hit
+        for (let i = 0; i < 6; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = Math.random() * 25 + 10;
+            const particle = this.add.circle(x, y, Math.random() * 2.5 + 1, 0x00ffff, 1);
+
+            this.tweens.add({
+                targets: particle,
+                x: x + Math.cos(angle) * dist,
+                y: y + Math.sin(angle) * dist,
+                alpha: 0,
+                scale: 0.2,
+                duration: 200,
+                onComplete: () => particle.destroy()
+            });
+        }
+    }
+
+    private handlePlayerEnemyCollision(objA: unknown, objB: unknown): void {
+        if (!this.player || !this.player.isAlive()) return;
+
+        // Safely identify Enemy sprite regardless of Phaser argument ordering
+        const enemy = (objA === this.player ? objB : objA) as Enemy;
+
+        // Micro camera shake on hit
+        this.cameras.main.shake(120, 0.008);
+
+        // Deal 1 damage to player (triggers 1s invulnerability flash frame)
+        const tookDamage = this.player.takeDamage(1);
+
+        // Remove enemy on collision so it cannot continuously drain health
+        if (enemy && enemy.active && typeof enemy.destroy === 'function') {
+            enemy.destroy();
+        }
+
+        if (tookDamage) {
+            this.updateHUD();
+
+            if (!this.player.isAlive()) {
+                if (this.spawnTimer) this.spawnTimer.destroy();
+                if (this.weaponTimer) this.weaponTimer.destroy();
+                if (this.survivalTimer) this.survivalTimer.destroy();
+
+                const previousHighScore = parseInt(localStorage.getItem('neon_survivor_highscore') || '0', 10);
+                const isNewHigh = this.score > previousHighScore;
+                const finalHighScore = Math.max(this.score, previousHighScore);
+
+                if (isNewHigh) {
+                    localStorage.setItem('neon_survivor_highscore', this.score.toString());
+                }
+
+                this.scene.start('GameOver', {
+                    score: this.score,
+                    highScore: finalHighScore,
+                    isNewHighScore: isNewHigh,
+                    survivalTime: this.survivalTimeSeconds,
+                    level: this.level
+                });
+            }
+        }
+    }
+
+    private handleProjectileEnemyCollision(objA: unknown, objB: unknown): void {
+        let projectile: Projectile | null = null;
+        let enemy: Enemy | null = null;
+
+        if (objA instanceof Projectile) {
+            projectile = objA;
+            enemy = objB as Enemy;
+        } else if (objB instanceof Projectile) {
+            projectile = objB;
+            enemy = objA as Enemy;
+        }
+
+        if (projectile && projectile.active) {
+            const dmg = projectile.getDamage();
+            projectile.destroy();
+
+            if (enemy && enemy.active) {
+                const isDefeated = enemy.takeDamage(dmg);
+                if (isDefeated) {
+                    // Create spark burst visual feedback
+                    this.createSparkBurst(enemy.x, enemy.y);
+
+                    // Drop Experience Gem at enemy position
+                    const gem = new ExperienceGem(this, enemy.x, enemy.y, 10);
+                    this.gems.add(gem);
+
+                    this.score += 10;
+                    enemy.destroy();
+                    this.updateHUD();
+                }
+            }
+        }
+    }
+
+    private handlePlayerGemCollision(objA: unknown, objB: unknown): void {
+        const gem = (objA === this.player ? objB : objA) as ExperienceGem;
+        if (gem && gem.active && typeof gem.getXPValue === 'function') {
+            const xpGained = gem.getXPValue();
+            gem.destroy();
+            this.addXP(xpGained);
+        }
+    }
+
+    private addXP(amount: number): void {
+        this.xp += amount;
+        if (this.xp >= this.nextLevelXP) {
+            this.xp -= this.nextLevelXP;
+            this.level += 1;
+            this.nextLevelXP = Math.floor(this.nextLevelXP * 1.5);
+            this.triggerLevelUp();
+        }
+        this.updateHUD();
+    }
+
+    private triggerLevelUp(): void {
+        this.isLevelingUp = true;
+        this.physics.pause();
+
+        if (this.spawnTimer) this.spawnTimer.paused = true;
+        if (this.weaponTimer) this.weaponTimer.paused = true;
+        if (this.survivalTimer) this.survivalTimer.paused = true;
+
+        const overlayElements: Phaser.GameObjects.GameObject[] = [];
+
+        // Dark semi-transparent background modal backdrop
+        const backdrop = this.add.rectangle(512, 384, 1024, 768, 0x000000, 0.75);
+        overlayElements.push(backdrop);
+
+        // Header Title
+        const title = this.add.text(512, 140, 'LEVEL UP!', {
+            fontFamily: 'Arial Black',
+            fontSize: '56px',
+            color: '#00ffff',
+            stroke: '#000000',
+            strokeThickness: 8
+        }).setOrigin(0.5);
+        overlayElements.push(title);
+
+        const subtitle = this.add.text(512, 195, `SELECT AN UPGRADE (LEVEL ${this.level})`, {
+            fontFamily: 'Arial Black',
+            fontSize: '22px',
+            color: '#ffffff',
+            stroke: '#000000',
+            strokeThickness: 5
+        }).setOrigin(0.5);
+        overlayElements.push(subtitle);
+
+        // Calculate Next Stat Displays
+        const currentSpeed = Math.floor(this.player.getSpeed());
+        const nextSpeed = Math.min(600, Math.floor(currentSpeed * 1.20));
+        const nextFireInterval = Math.max(200, Math.floor(this.currentFireInterval * 0.85));
+        const nextDamage = parseFloat((this.projectileDamage * 1.25).toFixed(2));
+
+        const cardsData = [
+            {
+                type: 'rapid_fire',
+                title: '⚡ RAPID FIRE',
+                desc: `Reduce attack delay by 15%\n(Min: 200ms)`,
+                statText: `Delay: ${this.currentFireInterval}ms ➔ ${nextFireInterval}ms`,
+                action: () => this.applyUpgrade('rapid_fire', overlayElements)
+            },
+            {
+                type: 'power',
+                title: '💥 POWER',
+                desc: `Increase projectile damage by 25%`,
+                statText: `Damage: ${this.projectileDamage} ➔ ${nextDamage}`,
+                action: () => this.applyUpgrade('power', overlayElements)
+            },
+            {
+                type: 'movement_speed',
+                title: '👟 SPEED',
+                desc: `Increase movement speed by 20%\n(Max: 600)`,
+                statText: `Speed: ${currentSpeed} ➔ ${nextSpeed} px/s`,
+                action: () => this.applyUpgrade('movement_speed', overlayElements)
+            }
+        ];
+
+        const cardXPositions = [240, 512, 784];
+        const cardY = 430;
+        const cardWidth = 230;
+        const cardHeight = 280;
+
+        cardsData.forEach((data, index) => {
+            const x = cardXPositions[index];
+
+            // Card background rectangle
+            const cardBg = this.add.rectangle(x, cardY, cardWidth, cardHeight, 0x12122c, 0.95);
+            cardBg.setStrokeStyle(3, 0x00ffff);
+            cardBg.setInteractive({ useHandCursor: true });
+            overlayElements.push(cardBg);
+
+            // Card Title
+            const cardTitle = this.add.text(x, cardY - 95, data.title, {
+                fontFamily: 'Arial Black',
+                fontSize: '22px',
+                color: '#ffff00',
+                stroke: '#000000',
+                strokeThickness: 5,
+                align: 'center'
+            }).setOrigin(0.5);
+            overlayElements.push(cardTitle);
+
+            // Card Description
+            const cardDesc = this.add.text(x, cardY - 20, data.desc, {
+                fontFamily: 'Arial Black',
+                fontSize: '15px',
+                color: '#ffffff',
+                stroke: '#000000',
+                strokeThickness: 3,
+                align: 'center'
+            }).setOrigin(0.5);
+            overlayElements.push(cardDesc);
+
+            // Card Stat Preview Text
+            const cardStat = this.add.text(x, cardY + 55, data.statText, {
+                fontFamily: 'Arial Black',
+                fontSize: '14px',
+                color: '#00ff88',
+                stroke: '#000000',
+                strokeThickness: 3,
+                align: 'center'
+            }).setOrigin(0.5);
+            overlayElements.push(cardStat);
+
+            // Select Button Graphic
+            const btnBg = this.add.rectangle(x, cardY + 105, 170, 36, 0x00ffff);
+            btnBg.setStrokeStyle(2, 0xffffff);
+            overlayElements.push(btnBg);
+
+            const btnText = this.add.text(x, cardY + 105, 'SELECT', {
+                fontFamily: 'Arial Black',
+                fontSize: '16px',
+                color: '#000000'
+            }).setOrigin(0.5);
+            overlayElements.push(btnText);
+
+            // Hover and Click Effects with scale tween
+            cardBg.on('pointerover', () => {
+                cardBg.setStrokeStyle(4, 0xffff00);
+                cardBg.setFillStyle(0x1e1e48, 0.98);
+                btnBg.setFillStyle(0xffff00);
+            });
+
+            cardBg.on('pointerout', () => {
+                cardBg.setStrokeStyle(3, 0x00ffff);
+                cardBg.setFillStyle(0x12122c, 0.95);
+                btnBg.setFillStyle(0x00ffff);
+            });
+
+            cardBg.on('pointerdown', () => {
+                data.action();
+            });
+        });
+    }
+
+    private applyUpgrade(upgradeType: string, overlayElements: Phaser.GameObjects.GameObject[]): void {
+        switch (upgradeType) {
+            case 'rapid_fire':
+                this.currentFireInterval = Math.max(200, Math.floor(this.currentFireInterval * 0.85));
+                if (this.weaponTimer) {
+                    this.weaponTimer.destroy();
+                }
+                this.weaponTimer = this.time.addEvent({
+                    delay: this.currentFireInterval,
+                    callback: this.autoFire,
+                    callbackScope: this,
+                    loop: true
+                });
+                break;
+
+            case 'power':
+                this.projectileDamage = parseFloat((this.projectileDamage * 1.25).toFixed(2));
+                break;
+
+            case 'movement_speed':
+                if (this.player) {
+                    const newSpeed = Math.min(600, Math.floor(this.player.getSpeed() * 1.20));
+                    this.player.setSpeed(newSpeed);
+                }
+                break;
+        }
+
+        // Destroy modal elements
+        overlayElements.forEach(elem => elem.destroy());
+
+        // Resume Physics & Timers
+        if (this.spawnTimer) this.spawnTimer.paused = false;
+        if (this.weaponTimer) this.weaponTimer.paused = false;
+        if (this.survivalTimer) this.survivalTimer.paused = false;
+        this.physics.resume();
+        this.isLevelingUp = false;
+    }
+
+    private updateHUD(): void {
+        if (this.player && this.hudText) {
+            const currentHP = this.player.getHealth();
+            const hearts = '❤️ '.repeat(currentHP).trim();
+
+            const mins = Math.floor(this.survivalTimeSeconds / 60).toString().padStart(2, '0');
+            const secs = (this.survivalTimeSeconds % 60).toString().padStart(2, '0');
+            const formattedTime = `${mins}:${secs}`;
+
+            this.hudText.setText(`HP: ${hearts || '0'}   ⏱️ ${formattedTime}   ⚡ LVL: ${this.level}   🏆 SCORE: ${this.score}`);
+        }
+
+        // Draw Bottom XP Bar
+        if (this.xpBarGraphics) {
+            this.xpBarGraphics.clear();
+
+            const barX = 100;
+            const barY = 735;
+            const barWidth = 824;
+            const barHeight = 16;
+
+            // Background container bar
+            this.xpBarGraphics.fillStyle(0x111122, 0.8);
+            this.xpBarGraphics.fillRect(barX, barY, barWidth, barHeight);
+            this.xpBarGraphics.lineStyle(2, 0x00ffff, 0.8);
+            this.xpBarGraphics.strokeRect(barX, barY, barWidth, barHeight);
+
+            // Fill progress bar
+            const progressRatio = Math.min(1, Math.max(0, this.xp / this.nextLevelXP));
+            const fillWidth = Math.floor((barWidth - 4) * progressRatio);
+
+            if (fillWidth > 0) {
+                this.xpBarGraphics.fillStyle(0x00ff88, 1);
+                this.xpBarGraphics.fillRect(barX + 2, barY + 2, fillWidth, barHeight - 4);
+            }
+        }
+    }
+
+    override update(): void
+    {
+        if (this.isLevelingUp) return;
+
+        if (this.player) {
+            this.player.update();
+        }
+
+        // Update magnet effect for active experience gems
+        if (this.gems && this.player) {
+            const gemsList = this.gems.getChildren() as ExperienceGem[];
+            for (const gem of gemsList) {
+                if (gem.active) {
+                    gem.updateGem(this.player.x, this.player.y);
+                }
+            }
+        }
+    }
+}
