@@ -40,13 +40,27 @@ export class GameOver extends Scene
         const height = 768;
 
         this.camera = this.cameras.main;
-        this.camera.setBackgroundColor(0x0e0617);
+        this.camera.setBackgroundColor(0x0c0615);
 
         this.background = this.add.image(width / 2, height / 2, 'background');
-        this.background.setAlpha(0.2);
+        this.background.setAlpha(0.18);
 
-        // Ambient floating red particles
-        for (let i = 0; i < 20; i++) {
+        // Synthwave perspective grid floor effect
+        const gridGraphics = this.add.graphics();
+        gridGraphics.lineStyle(1, 0xff0055, 0.12);
+
+        for (let x = 0; x <= width; x += 40) {
+            gridGraphics.moveTo(x, height * 0.45);
+            gridGraphics.lineTo(width / 2 + (x - width / 2) * 1.8, height);
+        }
+        for (let y = height * 0.45; y <= height; y += 24) {
+            gridGraphics.moveTo(0, y);
+            gridGraphics.lineTo(width, y);
+        }
+        gridGraphics.strokePath();
+
+        // Ambient floating red embers
+        for (let i = 0; i < 25; i++) {
             const px = Math.random() * width;
             const py = Math.random() * height;
             const size = Math.random() * 3 + 1;
@@ -54,7 +68,7 @@ export class GameOver extends Scene
 
             this.tweens.add({
                 targets: p,
-                y: py - (Math.random() * 60 + 30),
+                y: py - (Math.random() * 70 + 35),
                 alpha: { from: p.alpha, to: 0 },
                 duration: Math.random() * 3000 + 2000,
                 repeat: -1,
@@ -63,21 +77,30 @@ export class GameOver extends Scene
         }
 
         // Header Title
-        this.gameover_text = this.add.text(width / 2, 160, 'GAME OVER', {
+        this.gameover_text = this.add.text(width / 2, 150, 'GAME OVER', {
             fontFamily: 'Arial Black',
-            fontSize: '60px',
+            fontSize: '62px',
             color: '#ff0055',
             stroke: '#000000',
             strokeThickness: 10,
             align: 'center'
         }).setOrigin(0.5);
 
-        // Optional New High Score Badge
+        const subhead = this.add.text(width / 2, 208, 'SYSTEM OVERRIDE DETECTED', {
+            fontFamily: 'Arial Black',
+            fontSize: '16px',
+            color: '#ff007f',
+            stroke: '#000000',
+            strokeThickness: 4,
+            align: 'center'
+        }).setOrigin(0.5);
+
+        // Optional Animated New High Score Badge
         if (this.isNewHigh) {
-            const badge = this.add.text(width / 2, 220, '★ NEW HIGH SCORE! ★', {
+            const badge = this.add.text(width / 2, 248, '★ NEW HIGH SCORE! ★', {
                 fontFamily: 'Arial Black',
                 fontSize: '22px',
-                color: '#ffff00',
+                color: '#ffe600',
                 stroke: '#000000',
                 strokeThickness: 5,
                 align: 'center'
@@ -93,23 +116,25 @@ export class GameOver extends Scene
             });
         }
 
-        // Run Statistics Summary Box
+        // Run Statistics Summary Card
         const cardX = width / 2;
-        const cardY = 350;
-        const cardWidth = 420;
-        const cardHeight = 180;
+        const cardY = 370;
+        const cardWidth = 460;
+        const cardHeight = 190;
 
-        const cardBg = this.add.rectangle(cardX, cardY, cardWidth, cardHeight, 0x12122c, 0.9);
-        cardBg.setStrokeStyle(3, this.isNewHigh ? 0xffff00 : 0x00ffff);
+        const cardBg = this.add.rectangle(cardX, cardY, cardWidth, cardHeight, 0x140a24, 0.92);
+        cardBg.setStrokeStyle(3, this.isNewHigh ? 0xffe600 : 0x00f0ff);
 
         const mins = Math.floor(this.survivalSeconds / 60).toString().padStart(2, '0');
         const secs = (this.survivalSeconds % 60).toString().padStart(2, '0');
+        const formattedScore = this.runScore.toLocaleString();
+        const formattedHigh = this.highScore.toLocaleString();
 
         const statsText = [
-            `FINAL SCORE: ${this.runScore}`,
-            `BEST HIGH SCORE: ${this.highScore}`,
-            `SURVIVAL TIME: ${mins}:${secs}`,
-            `LEVEL REACHED: LVL ${this.playerLevel}`
+            `🏆 FINAL SCORE: ${formattedScore}`,
+            `👑 BEST HIGH SCORE: ${formattedHigh}`,
+            `⏱️ SURVIVAL TIME: ${mins}:${secs}`,
+            `⚡ LEVEL REACHED: LVL ${this.playerLevel}`
         ].join('\n\n');
 
         this.add.text(cardX, cardY, statsText, {
@@ -117,32 +142,32 @@ export class GameOver extends Scene
             fontSize: '17px',
             color: '#ffffff',
             stroke: '#000000',
-            strokeThickness: 3,
+            strokeThickness: 4,
             align: 'center'
         }).setOrigin(0.5);
 
-        // Prominent TRY AGAIN Button
+        // Prominent Portfolio TRY AGAIN Button
         const btnX = width / 2;
-        const btnY = 530;
-        const btnWidth = 280;
-        const btnHeight = 64;
+        const btnY = 540;
+        const btnWidth = 300;
+        const btnHeight = 68;
 
-        const btnBg = this.add.rectangle(btnX, btnY, btnWidth, btnHeight, 0x12122c, 0.95);
+        const btnBg = this.add.rectangle(btnX, btnY, btnWidth, btnHeight, 0x140a24, 0.95);
         btnBg.setStrokeStyle(3, 0xff0055);
         btnBg.setInteractive({ useHandCursor: true });
 
         const btnText = this.add.text(btnX, btnY, 'TRY AGAIN', {
             fontFamily: 'Arial Black',
-            fontSize: '26px',
+            fontSize: '28px',
             color: '#ff0055',
             stroke: '#000000',
-            strokeThickness: 4,
+            strokeThickness: 5,
             align: 'center'
         }).setOrigin(0.5);
 
         // Hover & Click Effects
         btnBg.on('pointerover', () => {
-            btnBg.setStrokeStyle(4, 0xffff00);
+            btnBg.setStrokeStyle(4, 0xffe600);
             btnBg.setFillStyle(0xff0055, 1);
             btnText.setColor('#ffffff');
             btnText.setStroke('#000000', 4);
@@ -150,9 +175,9 @@ export class GameOver extends Scene
 
         btnBg.on('pointerout', () => {
             btnBg.setStrokeStyle(3, 0xff0055);
-            btnBg.setFillStyle(0x12122c, 0.95);
+            btnBg.setFillStyle(0x140a24, 0.95);
             btnText.setColor('#ff0055');
-            btnText.setStroke('#000000', 4);
+            btnText.setStroke('#000000', 5);
         });
 
         btnBg.on('pointerdown', () => {

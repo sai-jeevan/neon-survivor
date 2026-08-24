@@ -16,6 +16,8 @@ export class Game extends Scene
     weaponTimer?: Phaser.Time.TimerEvent;
     survivalTimer?: Phaser.Time.TimerEvent;
     hudText: Phaser.GameObjects.Text;
+    xpText: Phaser.GameObjects.Text;
+    hudHeaderBg: Phaser.GameObjects.Rectangle;
     xpBarGraphics: Phaser.GameObjects.Graphics;
 
     score: number = 0;
@@ -46,7 +48,7 @@ export class Game extends Scene
     create ()
     {
         this.camera = this.cameras.main;
-        this.camera.setBackgroundColor(0x070714);
+        this.camera.setBackgroundColor(0x060713);
 
         this.background = this.add.image(512, 384, 'background');
         this.background.setAlpha(0.25);
@@ -172,17 +174,31 @@ export class Game extends Scene
             this
         );
 
-        // Top HUD Text
-        this.hudText = this.add.text(24, 24, '', {
-            fontFamily: 'Arial Black',
-            fontSize: '22px',
-            color: '#00ffff',
-            stroke: '#000000',
-            strokeThickness: 6
-        });
+        // Top Glassmorphic HUD Bar Container
+        this.hudHeaderBg = this.add.rectangle(512, 28, 980, 48, 0x0c0d24, 0.88);
+        this.hudHeaderBg.setStrokeStyle(2, 0x00f0ff, 0.8);
+        this.hudHeaderBg.setDepth(10);
 
-        // Bottom XP Progress Bar Graphics
-        this.xpBarGraphics = this.add.graphics();
+        // Top HUD Text
+        this.hudText = this.add.text(512, 28, '', {
+            fontFamily: 'Arial Black',
+            fontSize: '19px',
+            color: '#00f0ff',
+            stroke: '#000000',
+            strokeThickness: 5,
+            align: 'center'
+        }).setOrigin(0.5).setDepth(11);
+
+        // Bottom XP Progress Bar Graphics & Text Overlay
+        this.xpBarGraphics = this.add.graphics().setDepth(10);
+        this.xpText = this.add.text(512, 735, '', {
+            fontFamily: 'Arial Black',
+            fontSize: '12px',
+            color: '#ffffff',
+            stroke: '#000000',
+            strokeThickness: 3,
+            align: 'center'
+        }).setOrigin(0.5).setDepth(11);
 
         this.updateHUD();
     }
@@ -288,11 +304,12 @@ export class Game extends Scene
     }
 
     private createSparkBurst(x: number, y: number): void {
-        // Subtle particle spark explosion on hit
-        for (let i = 0; i < 6; i++) {
+        // Particle spark explosion on enemy destruction
+        for (let i = 0; i < 7; i++) {
             const angle = Math.random() * Math.PI * 2;
-            const dist = Math.random() * 25 + 10;
-            const particle = this.add.circle(x, y, Math.random() * 2.5 + 1, 0x00ffff, 1);
+            const dist = Math.random() * 28 + 12;
+            const color = Math.random() > 0.4 ? 0x00f0ff : 0xffe600;
+            const particle = this.add.circle(x, y, Math.random() * 2.5 + 1, color, 1);
 
             this.tweens.add({
                 targets: particle,
@@ -300,7 +317,7 @@ export class Game extends Scene
                 y: y + Math.sin(angle) * dist,
                 alpha: 0,
                 scale: 0.2,
-                duration: 200,
+                duration: 220,
                 onComplete: () => particle.destroy()
             });
         }
@@ -414,24 +431,24 @@ export class Game extends Scene
 
         const overlayElements: Phaser.GameObjects.GameObject[] = [];
 
-        // Dark semi-transparent background modal backdrop
-        const backdrop = this.add.rectangle(512, 384, 1024, 768, 0x000000, 0.75);
+        // Dark semi-transparent background modal backdrop with neon glow
+        const backdrop = this.add.rectangle(512, 384, 1024, 768, 0x000000, 0.82);
         overlayElements.push(backdrop);
 
         // Header Title
-        const title = this.add.text(512, 140, 'LEVEL UP!', {
+        const title = this.add.text(512, 135, 'LEVEL UP!', {
             fontFamily: 'Arial Black',
             fontSize: '56px',
-            color: '#00ffff',
+            color: '#00f0ff',
             stroke: '#000000',
             strokeThickness: 8
         }).setOrigin(0.5);
         overlayElements.push(title);
 
-        const subtitle = this.add.text(512, 195, `SELECT AN UPGRADE (LEVEL ${this.level})`, {
+        const subtitle = this.add.text(512, 192, `SELECT AN UPGRADE (LEVEL ${this.level})`, {
             fontFamily: 'Arial Black',
-            fontSize: '22px',
-            color: '#ffffff',
+            fontSize: '20px',
+            color: '#ff007f',
             stroke: '#000000',
             strokeThickness: 5
         }).setOrigin(0.5);
@@ -449,6 +466,7 @@ export class Game extends Scene
                 title: '⚡ RAPID FIRE',
                 desc: `Reduce attack delay by 15%\n(Min: 200ms)`,
                 statText: `Delay: ${this.currentFireInterval}ms ➔ ${nextFireInterval}ms`,
+                accentColor: 0x00f0ff,
                 action: () => this.applyUpgrade('rapid_fire', overlayElements)
             },
             {
@@ -456,6 +474,7 @@ export class Game extends Scene
                 title: '💥 POWER',
                 desc: `Increase projectile damage by 25%`,
                 statText: `Damage: ${this.projectileDamage} ➔ ${nextDamage}`,
+                accentColor: 0xff007f,
                 action: () => this.applyUpgrade('power', overlayElements)
             },
             {
@@ -463,6 +482,7 @@ export class Game extends Scene
                 title: '👟 SPEED',
                 desc: `Increase movement speed by 20%\n(Max: 600)`,
                 statText: `Speed: ${currentSpeed} ➔ ${nextSpeed} px/s`,
+                accentColor: 0xffe600,
                 action: () => this.applyUpgrade('movement_speed', overlayElements)
             }
         ];
@@ -476,16 +496,16 @@ export class Game extends Scene
             const x = cardXPositions[index];
 
             // Card background rectangle
-            const cardBg = this.add.rectangle(x, cardY, cardWidth, cardHeight, 0x12122c, 0.95);
-            cardBg.setStrokeStyle(3, 0x00ffff);
+            const cardBg = this.add.rectangle(x, cardY, cardWidth, cardHeight, 0x12132e, 0.95);
+            cardBg.setStrokeStyle(3, data.accentColor);
             cardBg.setInteractive({ useHandCursor: true });
             overlayElements.push(cardBg);
 
             // Card Title
             const cardTitle = this.add.text(x, cardY - 95, data.title, {
                 fontFamily: 'Arial Black',
-                fontSize: '22px',
-                color: '#ffff00',
+                fontSize: '21px',
+                color: '#ffffff',
                 stroke: '#000000',
                 strokeThickness: 5,
                 align: 'center'
@@ -496,7 +516,7 @@ export class Game extends Scene
             const cardDesc = this.add.text(x, cardY - 20, data.desc, {
                 fontFamily: 'Arial Black',
                 fontSize: '15px',
-                color: '#ffffff',
+                color: '#cccccc',
                 stroke: '#000000',
                 strokeThickness: 3,
                 align: 'center'
@@ -515,28 +535,28 @@ export class Game extends Scene
             overlayElements.push(cardStat);
 
             // Select Button Graphic
-            const btnBg = this.add.rectangle(x, cardY + 105, 170, 36, 0x00ffff);
+            const btnBg = this.add.rectangle(x, cardY + 105, 170, 36, data.accentColor);
             btnBg.setStrokeStyle(2, 0xffffff);
             overlayElements.push(btnBg);
 
             const btnText = this.add.text(x, cardY + 105, 'SELECT', {
                 fontFamily: 'Arial Black',
                 fontSize: '16px',
-                color: '#000000'
+                color: '#060713'
             }).setOrigin(0.5);
             overlayElements.push(btnText);
 
             // Hover and Click Effects with scale tween
             cardBg.on('pointerover', () => {
-                cardBg.setStrokeStyle(4, 0xffff00);
-                cardBg.setFillStyle(0x1e1e48, 0.98);
-                btnBg.setFillStyle(0xffff00);
+                cardBg.setStrokeStyle(4, 0xffe600);
+                cardBg.setFillStyle(0x1a1c42, 0.98);
+                btnBg.setFillStyle(0xffe600);
             });
 
             cardBg.on('pointerout', () => {
-                cardBg.setStrokeStyle(3, 0x00ffff);
-                cardBg.setFillStyle(0x12122c, 0.95);
-                btnBg.setFillStyle(0x00ffff);
+                cardBg.setStrokeStyle(3, data.accentColor);
+                cardBg.setFillStyle(0x12132e, 0.95);
+                btnBg.setFillStyle(data.accentColor);
             });
 
             cardBg.on('pointerdown', () => {
@@ -591,23 +611,24 @@ export class Game extends Scene
             const mins = Math.floor(this.survivalTimeSeconds / 60).toString().padStart(2, '0');
             const secs = (this.survivalTimeSeconds % 60).toString().padStart(2, '0');
             const formattedTime = `${mins}:${secs}`;
+            const formattedScore = this.score.toLocaleString();
 
-            this.hudText.setText(`HP: ${hearts || '0'}   ⏱️ ${formattedTime}   ⚡ LVL: ${this.level}   🏆 SCORE: ${this.score}`);
+            this.hudText.setText(`HP: ${hearts || '0'}   │   ⏱️ ${formattedTime}   │   ⚡ LVL: ${this.level}   │   🏆 SCORE: ${formattedScore}`);
         }
 
-        // Draw Bottom XP Bar
+        // Draw Bottom Energy XP Bar
         if (this.xpBarGraphics) {
             this.xpBarGraphics.clear();
 
             const barX = 100;
-            const barY = 735;
+            const barY = 734;
             const barWidth = 824;
-            const barHeight = 16;
+            const barHeight = 18;
 
-            // Background container bar
-            this.xpBarGraphics.fillStyle(0x111122, 0.8);
+            // Glassmorphic background container bar
+            this.xpBarGraphics.fillStyle(0x0c0d24, 0.88);
             this.xpBarGraphics.fillRect(barX, barY, barWidth, barHeight);
-            this.xpBarGraphics.lineStyle(2, 0x00ffff, 0.8);
+            this.xpBarGraphics.lineStyle(2, 0x00f0ff, 0.8);
             this.xpBarGraphics.strokeRect(barX, barY, barWidth, barHeight);
 
             // Fill progress bar
@@ -618,6 +639,10 @@ export class Game extends Scene
                 this.xpBarGraphics.fillStyle(0x00ff88, 1);
                 this.xpBarGraphics.fillRect(barX + 2, barY + 2, fillWidth, barHeight - 4);
             }
+        }
+
+        if (this.xpText) {
+            this.xpText.setText(`XP: ${this.xp} / ${this.nextLevelXP}`);
         }
     }
 
